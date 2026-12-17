@@ -1,7 +1,13 @@
 /**
- * NavRoom Card – Custom Lovelace Card (v2.3.0)
+ * NavRoom Card – Custom Lovelace Card (v2.3.1)
  * Room overview card with area icon, light-color accent, power button,
  * sortable sensor chips (temperature, humidity, CO2) and three layout variants.
+ *
+ * v2.3.1:
+ *  - A single chip can be switched off explicitly with `temp: none`
+ *    (same for light, humidity, co2) – it no longer falls back to discovery.
+ *  - Auto-discovery ignores diagnostic/config entities (e.g. device-internal
+ *    temperatures of relays or inverters).
  *
  * v2.3.0:
  *  - Added `ignore_light_color` option: when enabled, the card always uses
@@ -39,7 +45,7 @@
  * https://github.com/smarthomebutbetter/navroom-card
  */
 
-const RK_VERSION = '2.3.0';
+const RK_VERSION = '2.3.1';
 
 const RK_DEFAULTS = {
   variant: 'badge',
@@ -247,6 +253,8 @@ function rkDiscover(hass, areaId) {
 
   Object.values(hass.entities).forEach((e) => {
     if (e.disabled_by || e.hidden_by) return;
+    // Diagnostic/config entities (device-internal temperatures etc.) are not room sensors
+    if (e.entity_category) return;
     if (!inArea(e)) return;
     const id = e.entity_id;
     const st = hass.states[id];
@@ -340,11 +348,17 @@ class NavRoomCard extends HTMLElement {
   _eff() {
     const c = this._c;
     const d = this._discover();
+    // 'none' / false switch a chip off explicitly (no fallback to discovery)
+    const pick = (k) => {
+      const v = c[k];
+      if (v === 'none' || v === false) return '';
+      return v || d[k] || '';
+    };
     return {
-      light: c.light || d.light || '',
-      temp: c.temp || d.temp || '',
-      humidity: c.humidity || d.humidity || '',
-      co2: c.co2 || d.co2 || '',
+      light: pick('light'),
+      temp: pick('temp'),
+      humidity: pick('humidity'),
+      co2: pick('co2'),
     };
   }
 
